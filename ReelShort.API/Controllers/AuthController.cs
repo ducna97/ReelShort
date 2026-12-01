@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ReelShort.Application.Common.Configs;
 using ReelShort.Application.Common.Exceptions;
 using ReelShort.Application.DTOs.Auth;
 using ReelShort.Application.Interfaces;
-using Microsoft.Extensions.Options;
 using ReelShort.Domain.Enums;
 
 namespace ReelShort.API.Controllers;
@@ -13,16 +11,10 @@ namespace ReelShort.API.Controllers;
 public class AuthController : BaseControllerAPI
 {
     private readonly IAuthService _authService;
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly ExternalLoginSettings _loginSettings;
     
-    public AuthController(IAuthService authService,
-        IHttpClientFactory httpClientFactory,
-        IOptions<ExternalLoginSettings> loginSettings)
+    public AuthController(IAuthService authService)
     {
         _authService = authService;
-        _httpClientFactory = httpClientFactory;
-        _loginSettings = loginSettings.Value;
     }
     
     [HttpPost("register")]
