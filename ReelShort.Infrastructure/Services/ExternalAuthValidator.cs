@@ -69,7 +69,8 @@ public sealed class ExternalAuthValidator : IExternalAuthValidator
             }
 
             return new ValidatedExternalIdentity("Google", payload.Subject, payload.Email.Trim().ToLowerInvariant(),
-                string.IsNullOrWhiteSpace(payload.Name) ? payload.Email : payload.Name, payload.Picture);
+                string.IsNullOrWhiteSpace(payload.Name) ? payload.Email : payload.Name,
+                NormalizeAvatarUrl(payload.Picture));
         }
         catch (InvalidJwtException ex)
         {
@@ -137,7 +138,7 @@ public sealed class ExternalAuthValidator : IExternalAuthValidator
                 data.UserId,
                 profile.Email.Trim().ToLowerInvariant(),
                 string.IsNullOrWhiteSpace(profile.Name) ? profile.Email : profile.Name,
-                profile.Picture?.Data?.Url);
+                NormalizeAvatarUrl(profile.Picture?.Data?.Url));
         }
         catch (ExternalAuthException)
         {
@@ -154,6 +155,23 @@ public sealed class ExternalAuthValidator : IExternalAuthValidator
                 ex.GetType().Name);
             throw new ExternalAuthException("Không thể kết nối tới Facebook. Vui lòng thử lại.", 503);
         }
+    }
+
+    private static string? NormalizeAvatarUrl(string? avatarUrl)
+    {
+        if (string.IsNullOrWhiteSpace(avatarUrl))
+        {
+            return null;
+        }
+
+        var trimmed = avatarUrl.Trim();
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return null;
+        }
+
+        return trimmed;
     }
 
     private static bool IsExpired(long value, long now) => value > 0 && value <= now;

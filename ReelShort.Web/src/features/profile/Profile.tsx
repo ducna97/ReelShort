@@ -1,12 +1,25 @@
+import Avatar from '../../components/common/Avatar';
 import Button from '../../components/common/Button';
 import Icon from '../../components/common/Icon';
+import type { User } from '../../types';
 import { videos } from '../feed/videoData';
-export default function Profile({ user, onLogin }) {
-  const current = user || { username: 'thuytrang', avatarUrl: 'https://i.pravatar.cc/180?img=47' };
+
+interface ProfileProps {
+  user: User | null;
+  onLogin: () => void;
+}
+
+export default function Profile({ user, onLogin }: ProfileProps) {
+  const current = user || { username: 'thuytrang' };
   return (
     <main className="profile">
       <section className="profile-header">
-        <img className="profile-avatar" src={current.avatarUrl} alt="" />
+        <Avatar
+          className="profile-avatar"
+          src={user?.avatarUrl}
+          fallbackSrc="https://i.pravatar.cc/180?img=47"
+          alt=""
+        />
         <div>
           <h1>@{current.username}</h1>
           <p>{user?.email || 'Những khoảnh khắc nhỏ tạo nên câu chuyện lớn.'}</p>

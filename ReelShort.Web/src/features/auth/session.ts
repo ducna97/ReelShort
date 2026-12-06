@@ -105,13 +105,16 @@ export function mergeUserProfileIntoSession(profile: CurrentUser): User | null {
     return null;
   }
 
+  const profileAvatar = profile.avatarUrl?.trim();
+  const latestAvatar = latest.id === profile.id ? latest.avatarUrl?.trim() : undefined;
+
   const merged: User = {
     ...latest,
     id: profile.id,
     username: profile.username,
     email: profile.email,
     displayName: profile.displayName ?? undefined,
-    avatarUrl: profile.avatarUrl ?? latest.avatarUrl,
+    avatarUrl: profileAvatar || latestAvatar || undefined,
     accessToken: latest.accessToken,
     refreshToken: latest.refreshToken,
     refreshTokenExpiryTime: latest.refreshTokenExpiryTime,

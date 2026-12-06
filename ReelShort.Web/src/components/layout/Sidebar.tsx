@@ -1,3 +1,4 @@
+import Avatar from '../common/Avatar';
 import Button from '../common/Button';
 import Icon from '../common/Icon';
 import type { Page, User } from '../../types';
@@ -52,7 +53,7 @@ export default function Sidebar({
         ) : user ? (
           <>
             <div className="mini-user">
-              <img src={user.avatarUrl || 'https://i.pravatar.cc/80?img=11'} alt="" />
+              <Avatar src={user.avatarUrl} fallbackSrc="https://i.pravatar.cc/80?img=11" alt="" />
               <span>
                 <b>{user.username}</b>
                 <small>Đang hoạt động</small>

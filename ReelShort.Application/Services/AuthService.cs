@@ -210,7 +210,11 @@ public class AuthService : IAuthService
         {
             _logger.LogInformation("[ExternalLoginAsync] Start external login for provider {Provider}.", identity.Provider);
 
-            var user = await _userRepository.FirstOrDefaultAsync(u => u.ExternalProvider == identity.Provider && u.ExternalSubject == identity.Subject);
+            var incomingAvatarUrl = NormalizeExternalAvatarUrl(identity.AvatarUrl);
+
+            var user = await _userRepository.FirstOrDefaultAsync(
+                u => u.ExternalProvider == identity.Provider && u.ExternalSubject == identity.Subject,
+                isTracking: true);
             if (user == null)
             {
                 var normalizedEmail = identity.Email.ToUpperInvariant();
@@ -226,7 +230,7 @@ public class AuthService : IAuthService
                     Username = BuildExternalUsername(identity.Email),
                     Email = identity.Email,
                     DisplayName = identity.Name,
-                    AvatarUrl = identity.AvatarUrl,
+                    AvatarUrl = incomingAvatarUrl,
                     ExternalProvider = identity.Provider,
                     ExternalSubject = identity.Subject,
                     CreatedAt = DateTime.UtcNow,
@@ -239,6 +243,21 @@ public class AuthService : IAuthService
                 await _userRepository.SaveChangesAsync();
                 
                 _logger.LogInformation("[ExternalLoginAsync] Created new user from {Provider}: {UserId}", identity.Provider, user.Id);
+            }
+            else if (!string.IsNullOrEmpty(incomingAvatarUrl)
+                && !string.Equals(user.AvatarUrl, incomingAvatarUrl, StringComparison.Ordinal))
+            {
+                user.AvatarUrl = incomingAvatarUrl;
+                user.UpdatedAt = DateTime.UtcNow;
+                user.UpdatedBy = identity.Provider;
+
+                await _userRepository.UpdateAsync(user);
+                await _userRepository.SaveChangesAsync();
+
+                _logger.LogInformation(
+                    "[ExternalLoginAsync] Updated avatar URL for {Provider} user {UserId}.",
+                    identity.Provider,
+                    user.Id);
             }
 
             _logger.LogInformation("[ExternalLoginAsync] External login completed for {Provider}, user {UserId}.", identity.Provider, user.Id);
@@ -359,6 +378,23 @@ public class AuthService : IAuthService
     #endregion Main methods
 
     #region Private methods
+    private static string? NormalizeExternalAvatarUrl(string? avatarUrl)
+    {
+        if (string.IsNullOrWhiteSpace(avatarUrl))
+        {
+            return null;
+        }
+
+        var trimmed = avatarUrl.Trim();
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return null;
+        }
+
+        return trimmed;
+    }
+
     private static string GenerateRefreshToken()
     {
         var randomBytes = RandomNumberGenerator.GetBytes(64);
