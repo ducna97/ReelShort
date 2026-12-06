@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using ReelShort.Application.Common.Exceptions;
 using ReelShort.Application.Interfaces;
 using ReelShort.Infrastructure.Data;
 
@@ -62,7 +64,14 @@ public class Repository<T> : IRepository<T> where T : class
 
     public async Task<int> SaveChangesAsync()
     {
-        return await _context.SaveChangesAsync();
+        try
+        {
+            return await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pgEx)
+        {
+            throw new UniqueConstraintException(pgEx.ConstraintName, ex);
+        }
     }
 
     #endregion Main method

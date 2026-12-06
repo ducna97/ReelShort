@@ -10,6 +10,10 @@ namespace ReelShort.Application.Services;
 
 public class AuthService : IAuthService
 {
+    private const string DuplicateEmailMessage = "Email này đã được đăng ký. Vui lòng sử dụng email khác hoặc đăng nhập.";
+    private const string DuplicateUsernameMessage = "Tên người dùng này đã tồn tại. Vui lòng chọn tên khác.";
+    private const string GenericConflictMessage = "Email hoặc tên người dùng đã tồn tại. Vui lòng kiểm tra lại.";
+
     private readonly ILogger<AuthService> _logger;
     private readonly IRepository<User> _userRepository;
     private readonly IRepository<RefreshToken> _refreshTokenRepository;
@@ -32,47 +36,63 @@ public class AuthService : IAuthService
     #region Main methods
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
+        var email = request.Email?.Trim() ?? string.Empty;
+        var username = request.Username?.Trim() ?? string.Empty;
+
         try
         {
-            _logger.LogInformation("[RegisterAsync] Start to register user with email: {Email}", request.Email);
-            
-            // Check if email already exists
-            var userExisted = await _userRepository.FirstOrDefaultAsync(u => u.Email == request.Email);
-            if (userExisted != null)
+            if (string.IsNullOrWhiteSpace(username))
             {
-                _logger.LogError($"[RegisterAsync] Email already exists, email: {request.Email}.");
-                throw new Exception($"[RegisterAsync] Email already exists.");
+                throw new AuthRegistrationException("Vui lòng nhập tên người dùng.", 400);
             }
-            
+
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                throw new AuthRegistrationException("Vui lòng nhập email.", 400);
+            }
+
+            _logger.LogInformation("[RegisterAsync] Start to register user with email: {Email}", email);
+
+            var normalizedEmail = email.ToUpperInvariant();
+            var normalizedUsername = username.ToUpperInvariant();
+
+            // Check if email already exists
+            var emailExists = await _userRepository.AnyAsync(u => u.Email.ToUpper() == normalizedEmail);
+            if (emailExists)
+            {
+                _logger.LogWarning("[RegisterAsync] Email already exists: {Email}.", email);
+                throw new AuthRegistrationException(DuplicateEmailMessage, 409);
+            }
+
             // Check if username already exists
-            var usernameExists = await _userRepository.AnyAsync(u => u.Username == request.Username);
+            var usernameExists = await _userRepository.AnyAsync(u => u.Username.ToUpper() == normalizedUsername);
             if (usernameExists)
             {
-                _logger.LogError($"[RegisterAsync] Username already exists, email: {request.Username}.");
-                throw new Exception($"[RegisterAsync] Username already exists.");
+                _logger.LogWarning("[RegisterAsync] Username already exists: {Username}.", username);
+                throw new AuthRegistrationException(DuplicateUsernameMessage, 409);
             }
-            
+
             // Create new user
             var user = new User
             {
                 Id = Guid.NewGuid(),
-                Username = request.Username,
-                Email = request.Email,
+                Username = username,
+                Email = email,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
-                DisplayName = request.Username,
+                DisplayName = username,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,
-                CreatedBy = request.Username,
-                UpdatedBy = request.Username,
+                CreatedBy = username,
+                UpdatedBy = username,
             };
-            
+
             await _userRepository.AddAsync(user);
             await _userRepository.SaveChangesAsync();
-            
+
             // Generate JWT token
             var token = _jwtService.GenerateToken(user.Id, user.Email, user.Username);
-            
-            _logger.LogInformation("[RegisterAsync] End to register user with email: {Email}.", request.Email);
+
+            _logger.LogInformation("[RegisterAsync] End to register user with email: {Email}.", email);
 
             return new AuthResponse
             {
@@ -83,10 +103,26 @@ public class AuthService : IAuthService
                 Token = token,
             };
         }
+        catch (UniqueConstraintException ex)
+        {
+            _logger.LogWarning(ex, "[RegisterAsync] Unique constraint violation ({ConstraintName}) for email: {Email}.", ex.ConstraintName, email);
+
+            var conflictMessage = string.Equals(ex.ConstraintName, "IX_Users_Email", StringComparison.OrdinalIgnoreCase)
+                ? DuplicateEmailMessage
+                : string.Equals(ex.ConstraintName, "IX_Users_Username", StringComparison.OrdinalIgnoreCase)
+                    ? DuplicateUsernameMessage
+                    : GenericConflictMessage;
+
+            throw new AuthRegistrationException(conflictMessage, 409);
+        }
+        catch (AuthRegistrationException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            _logger.LogError($"[RegisterAsync] Error: {ex.Message}", ex);
-            throw new Exception($"[RegisterAsync] An error occurred during registration: {ex.Message}");
+            _logger.LogError(ex, "[RegisterAsync] Registration failed for email: {Email}.", email);
+            throw;
         }
     }
 

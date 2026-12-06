@@ -40,10 +40,23 @@ public class AuthController : BaseControllerAPI
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
-        Logger.LogInformation($"Registering new user, username: {request.Username}, email: {request.Email}.");
-        var result = await _authService.RegisterAsync(request);
-        Logger.LogInformation($"Registering user successful, username: {request.Username}, email: {request.Email}.");
-        return CreatedResponse(result, "Registration successful");
+        try
+        {
+            Logger.LogInformation("Registering new user, username: {Username}, email: {Email}.", request.Username, request.Email);
+            var result = await _authService.RegisterAsync(request);
+            Logger.LogInformation("Registering user successful, username: {Username}, email: {Email}.", result.Username, result.Email);
+            return CreatedResponse(result, "Registration successful");
+        }
+        catch (AuthRegistrationException ex)
+        {
+            Logger.LogWarning("Registration rejected: {Reason}", ex.Message);
+            return ErrorResponse(ex.StatusCode, ex.Message);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Registration failed for email: {Email}.", request.Email);
+            return ErrorResponse(500, "Không thể tạo tài khoản. Vui lòng thử lại.");
+        }
     }
 
     [HttpPost("login")]
