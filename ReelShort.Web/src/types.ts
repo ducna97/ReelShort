@@ -1,12 +1,22 @@
 export type Page = 'home' | 'discover' | 'profile';
 
+export interface CurrentUser {
+  id: string;
+  username: string;
+  email: string;
+  displayName?: string;
+  avatarUrl?: string;
+}
+
 export interface User {
   id: string;
   username: string;
   email: string;
+  displayName?: string;
   avatarUrl?: string;
   accessToken?: string;
   refreshToken?: string;
+  refreshTokenExpiryTime?: string;
 }
 
 export interface Credentials {

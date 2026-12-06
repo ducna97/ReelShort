@@ -1,7 +1,17 @@
 import Button from '../common/Button';
 import Icon from '../common/Icon';
+import type { Page, User } from '../../types';
 
-const links = [
+interface SidebarProps {
+  page: Page;
+  onNavigate: (page: Page) => void;
+  user: User | null;
+  authChecking?: boolean;
+  onLogin: () => void;
+  onLogout: () => void;
+}
+
+const links: { id: Page; label: string; icon: string }[] = [
   { id: 'home', label: 'Dành cho bạn', icon: 'home' },
   {
     id: 'discover',
@@ -10,7 +20,15 @@ const links = [
   },
   { id: 'profile', label: 'Hồ sơ', icon: 'user' },
 ];
-export default function Sidebar({ page, onNavigate, user, onLogin, onLogout }) {
+
+export default function Sidebar({
+  page,
+  onNavigate,
+  user,
+  authChecking = false,
+  onLogin,
+  onLogout,
+}: SidebarProps) {
   return (
     <aside className="sidebar">
       <Button className="brand" onClick={() => onNavigate('home')}>
@@ -29,7 +47,9 @@ export default function Sidebar({ page, onNavigate, user, onLogin, onLogout }) {
         ))}
       </nav>
       <div className="sidebar-bottom">
-        {user ? (
+        {authChecking ? (
+          <p>Đang kiểm tra phiên đăng nhập...</p>
+        ) : user ? (
           <>
             <div className="mini-user">
               <img src={user.avatarUrl || 'https://i.pravatar.cc/80?img=11'} alt="" />

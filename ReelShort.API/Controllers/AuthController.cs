@@ -1,5 +1,7 @@
+using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ReelShort.Application.Common.Exceptions;
 using ReelShort.Application.DTOs.Auth;
 using ReelShort.Application.Interfaces;
@@ -15,6 +17,24 @@ public class AuthController : BaseControllerAPI
     public AuthController(IAuthService authService)
     {
         _authService = authService;
+    }
+
+    [HttpGet("me")]
+    [Authorize]
+    public async Task<IActionResult> Me()
+    {
+        if (CurrentUserId == Guid.Empty)
+        {
+            return ErrorResponse(401, "Phiên đăng nhập không hợp lệ.");
+        }
+
+        var result = await _authService.GetCurrentUserAsync(CurrentUserId);
+        if (result == null)
+        {
+            return ErrorResponse(401, "Phiên đăng nhập không hợp lệ hoặc tài khoản không tồn tại.");
+        }
+
+        return SuccessResponse(result, "Current user retrieved successfully");
     }
     
     [HttpPost("register")]
@@ -50,16 +70,25 @@ public class AuthController : BaseControllerAPI
     
     [HttpPost("logout")]
     [Authorize]
-    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest? request = null)
+    public async Task<IActionResult> Logout(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RefreshTokenRequest? request = null)
     {
         Logger.LogInformation("User logout attempt.");
 
-        var accessToken = Request.Headers["Authorization"].FirstOrDefault()?.Replace("Bearer ", "");
-        if (string.IsNullOrEmpty(accessToken))
+        if (CurrentUserId == Guid.Empty)
+        {
+            return ErrorResponse(401, "Phiên đăng nhập không hợp lệ.");
+        }
+
+        var authorizationHeader = Request.Headers.Authorization.FirstOrDefault();
+        if (!AuthenticationHeaderValue.TryParse(authorizationHeader, out var header)
+            || !header.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(header.Parameter))
         {
             return BadRequestResponse("Access token is required for logout");
         }
 
+        var accessToken = header.Parameter.Trim();
         await _authService.LogoutAsync(accessToken, CurrentUserId, request?.RefreshToken);
 
         Logger.LogInformation("User logout successful.");
@@ -123,18 +152,26 @@ public class AuthController : BaseControllerAPI
     }
     
     [HttpPost("refresh-token")]
-    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
+    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest? request)
     {
         Logger.LogInformation("Refresh token attempt.");
 
-        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        if (request == null || string.IsNullOrWhiteSpace(request.RefreshToken))
         {
             return BadRequestResponse("Refresh token is required.");
         }
 
-        var result = await _authService.RefreshTokenAsync(request.RefreshToken);
+        try
+        {
+            var result = await _authService.RefreshTokenAsync(request.RefreshToken);
 
-        Logger.LogInformation("Refresh token successful.");
-        return SuccessResponse(result, "Refresh token successful");
+            Logger.LogInformation("Refresh token successful.");
+            return SuccessResponse(result, "Refresh token successful");
+        }
+        catch (AuthSessionException ex)
+        {
+            Logger.LogWarning("Refresh token rejected: {Reason}", ex.Message);
+            return ErrorResponse(ex.StatusCode, ex.Message);
+        }
     }
 }

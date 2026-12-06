@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using ReelShort.Application.Interfaces;
 
@@ -15,7 +16,15 @@ public class TokenBlacklistMiddleware
 
     public async Task InvokeAsync(HttpContext context, ITokenBlacklistService tokenBlacklistService)
     {
-        var token = context.Request.Headers["Authorization"].FirstOrDefault()?.Replace("Bearer ", "");
+        string? token = null;
+        var authorizationHeader = context.Request.Headers.Authorization.FirstOrDefault();
+        if (AuthenticationHeaderValue.TryParse(authorizationHeader, out var header)
+            && header.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(header.Parameter))
+        {
+            token = header.Parameter.Trim();
+        }
+
         if (!string.IsNullOrEmpty(token) && await tokenBlacklistService.IsBlacklistedAsync(token))
         {
             context.Response.ContentType = "application/json";

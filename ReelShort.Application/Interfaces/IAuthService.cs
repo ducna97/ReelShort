@@ -10,4 +10,5 @@ public interface IAuthService
     Task LogoutAsync(string accessToken, Guid currentUserId, string? refreshToken = null);
     Task<AuthResponse> ExternalLoginAsync(ValidatedExternalIdentity identity);
     Task<AuthResponse> RefreshTokenAsync(string refreshToken);
+    Task<CurrentUserResponse?> GetCurrentUserAsync(Guid userId);
 }

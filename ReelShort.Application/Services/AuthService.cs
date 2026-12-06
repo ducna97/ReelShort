@@ -231,21 +231,21 @@ public class AuthService : IAuthService
 
             if (existingRefreshToken == null)
             {
-                _logger.LogError("[RefreshTokenAsync] Refresh token not found.");
-                throw new Exception("Refresh token not found.");
+                _logger.LogWarning("[RefreshTokenAsync] Refresh token not found.");
+                throw new AuthSessionException("Refresh token not found.");
             }
 
             if (!existingRefreshToken.IsActive)
             {
-                _logger.LogError("[RefreshTokenAsync] Refresh token is expired or revoked.");
-                throw new Exception("Refresh token is expired or revoked.");
+                _logger.LogWarning("[RefreshTokenAsync] Refresh token is expired or revoked.");
+                throw new AuthSessionException("Refresh token is expired or revoked.");
             }
 
             var user = await _userRepository.GetByIdAsync(existingRefreshToken.UserId);
             if (user == null)
             {
-                _logger.LogError("[RefreshTokenAsync] User not found.");
-                throw new Exception("User not found.");
+                _logger.LogWarning("[RefreshTokenAsync] User not found.");
+                throw new AuthSessionException("User not found.");
             }
 
             var newRawRefreshToken = GenerateRefreshToken();
@@ -292,11 +292,33 @@ public class AuthService : IAuthService
                 RefreshTokenExpiryTime = newRefreshToken.ExpiresAt
             };
         }
+        catch (AuthSessionException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "[RefreshTokenAsync] Error: {Message}", ex.Message);
             throw new Exception($"[RefreshTokenAsync] {ex.Message}");
         }
+    }
+
+    public async Task<CurrentUserResponse?> GetCurrentUserAsync(Guid userId)
+    {
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            return null;
+        }
+
+        return new CurrentUserResponse
+        {
+            Id = user.Id,
+            Username = user.Username,
+            Email = user.Email,
+            DisplayName = user.DisplayName,
+            AvatarUrl = user.AvatarUrl ?? string.Empty
+        };
     }
     #endregion Main methods
 
